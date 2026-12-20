@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Cricket Scoring App</string>
+    <string name="tagline">Live Cricket Scoring &amp; Tournament Platform</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="new_match">New Match</string>
+    <string name="quick_match">Quick 6v6 Match</string>
+    <string name="resume_match">Resume Match</string>
+    <string name="watch_live">Watch Live</string>
+    <string name="scorecard">Scorecard</string>
+    <string name="share_live">Share Live</string>
+    <string name="undo_ball">Undo</string>
+    <string name="swap_strike">Swap</string>
+    <string name="change_bowler">Bowler</string>
+</resources>

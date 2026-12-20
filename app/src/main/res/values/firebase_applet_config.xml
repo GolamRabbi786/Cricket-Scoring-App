@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-cricketp-01f28ba6-a408-4cb7-8d4e-4678223d69fc</string>
+    <string name="recaptcha_site_key" translatable="false">6LfXbEwuAAAAADdiWQaoCQwrHiNQTjUI4H9qUpqE</string>
+</resources>

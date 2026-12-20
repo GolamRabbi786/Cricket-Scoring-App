@@ -1,0 +1,181 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShareCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 16 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInningsMap(m) {
+      return m is map &&
+             m.battingTeamName is string && m.battingTeamName.size() >= 1 && m.battingTeamName.size() <= 40 &&
+             m.bowlingTeamName is string && m.bowlingTeamName.size() >= 1 && m.bowlingTeamName.size() <= 40 &&
+             m.totalRuns is int && m.totalRuns >= 0 && m.totalRuns <= 5000 &&
+             m.wickets is int && m.wickets >= 0 && m.wickets <= 22 &&
+             m.legalBalls is int && m.legalBalls >= 0 && m.legalBalls <= 1200 &&
+             m.wides is int && m.wides >= 0 &&
+             m.noBalls is int && m.noBalls >= 0 &&
+             m.byes is int && m.byes >= 0 &&
+             m.legByes is int && m.legByes >= 0 &&
+             (!('batters' in m) || (m.batters is list && m.batters.size() <= 22)) &&
+             (!('bowlers' in m) || (m.bowlers is list && m.bowlers.size() <= 22)) &&
+             (!('fallOfWickets' in m) || (m.fallOfWickets is list && m.fallOfWickets.size() <= 22)) &&
+             (!('recentBalls' in m) || (m.recentBalls is list && m.recentBalls.size() <= 30)) &&
+             (!('overSummaries' in m) || (m.overSummaries is list && m.overSummaries.size() <= 100));
+    }
+
+    function isValidMatchCommon(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             (!('venue' in data) || (data.venue is string && data.venue.size() <= 80)) &&
+             data.teamAName is string && data.teamAName.size() >= 1 && data.teamAName.size() <= 40 &&
+             data.teamBName is string && data.teamBName.size() >= 1 && data.teamBName.size() <= 40 &&
+             data.oversLimit is int && data.oversLimit >= 1 && data.oversLimit <= 100 &&
+             data.playersPerTeam is int && data.playersPerTeam >= 2 && data.playersPerTeam <= 22 &&
+             data.tossWinner is string && data.tossWinner.size() >= 1 && data.tossWinner.size() <= 40 &&
+             data.tossDecision is string && data.tossDecision in ['BAT', 'BOWL'] &&
+             data.status is string && data.status in ['LIVE', 'INNINGS_BREAK', 'COMPLETED'] &&
+             data.currentInnings is int && data.currentInnings >= 1 && data.currentInnings <= 2 &&
+             data.resultText is string && data.resultText.size() <= 200 &&
+             data.sharingEnabled is bool &&
+             isValidInningsMap(data.innings1) &&
+             (!('innings2' in data) || isValidInningsMap(data.innings2)) &&
+             data.updatedAtMillis is int && data.updatedAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserMatch(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.shareCode is string && data.shareCode.size() <= 16 &&
+             data.innings1Summary is string && data.innings1Summary.size() <= 80 &&
+             data.innings2Summary is string && data.innings2Summary.size() <= 80 &&
+             isValidMatchCommon(data);
+    }
+
+    function isValidSharedMatch(data, code) {
+      return data.ownerId is string && data.ownerId == request.auth.uid &&
+             data.shareCode is string && data.shareCode == code &&
+             isValidMatchCommon(data);
+    }
+
+    // 1. User Profiles (strictly isolated per user)
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Private User Matches Subcollection
+      match /matches/{matchId} {
+        allow get: if isOwner(userId) && isValidId(matchId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(matchId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'teamAName', 'teamBName', 'oversLimit',
+                           'playersPerTeam', 'tossWinner', 'tossDecision', 'status',
+                           'currentInnings', 'resultText', 'shareCode', 'sharingEnabled',
+                           'innings1Summary', 'innings2Summary', 'innings1',
+                           'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'venue', 'teamAName', 'teamBName', 'oversLimit',
+                           'playersPerTeam', 'tossWinner', 'tossDecision', 'status',
+                           'currentInnings', 'resultText', 'shareCode', 'sharingEnabled',
+                           'innings1Summary', 'innings2Summary', 'innings1', 'innings2',
+                           'updatedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidUserMatch(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(matchId) &&
+                         isValidUserMatch(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'venue', 'teamAName', 'teamBName', 'oversLimit',
+                           'playersPerTeam', 'tossWinner', 'tossDecision', 'status',
+                           'currentInnings', 'resultText', 'shareCode', 'sharingEnabled',
+                           'innings1Summary', 'innings2Summary', 'innings1', 'innings2',
+                           'updatedAtMillis', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(matchId);
+      }
+    }
+
+    // 3. Shared Live Matches (get by exact code for signed-in spectators, list/write owner only)
+    match /shared_matches/{shareCode} {
+      allow get: if isSignedIn() && isValidShareCode(shareCode);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() &&
+                       isValidShareCode(shareCode) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'shareCode', 'title', 'teamAName', 'teamBName',
+                         'oversLimit', 'playersPerTeam', 'tossWinner', 'tossDecision',
+                         'status', 'currentInnings', 'resultText', 'sharingEnabled',
+                         'innings1', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'shareCode', 'title', 'venue', 'teamAName', 'teamBName',
+                         'oversLimit', 'playersPerTeam', 'tossWinner', 'tossDecision',
+                         'status', 'currentInnings', 'resultText', 'sharingEnabled',
+                         'innings1', 'innings2', 'updatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSharedMatch(incoming(), shareCode);
+      allow update: if isSignedIn() &&
+                       isValidShareCode(shareCode) &&
+                       isValidSharedMatch(incoming(), shareCode) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().shareCode == existing().shareCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'venue', 'teamAName', 'teamBName', 'oversLimit',
+                         'playersPerTeam', 'tossWinner', 'tossDecision', 'status',
+                         'currentInnings', 'resultText', 'sharingEnabled',
+                         'innings1', 'innings2', 'updatedAtMillis', 'updatedAt'
+                       ]);
+      allow delete: if isSignedIn() && isValidShareCode(shareCode) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

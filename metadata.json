@@ -1,0 +1,6 @@
+{
+  "name": "Cricket Scoring App",
+  "description": "Colourful animated cricket scoring and tournament management platform with light and dark modes, ball-by-ball scoring, batter and over analysis, DLS, Super Over, AI match summaries, leaderboards, EN/BN language toggle, offline auto-save, and live cloud sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile for an authenticated Cricket Pulse scorer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name from Google profile." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserMatch": {
+      "title": "UserMatch",
+      "description": "Cloud-synced cricket match owned by a specific authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Match title." },
+        "venue": { "type": "string", "description": "Optional ground or venue name." },
+        "teamAName": { "type": "string", "description": "Name of Team A." },
+        "teamBName": { "type": "string", "description": "Name of Team B." },
+        "oversLimit": { "type": "integer", "description": "Configured overs per innings (1-100)." },
+        "playersPerTeam": { "type": "integer", "description": "Configured squad size per team (2-22)." },
+        "tossWinner": { "type": "string", "description": "Team that won the toss." },
+        "tossDecision": { "type": "string", "enum": ["BAT", "BOWL"], "description": "Toss decision." },
+        "status": { "type": "string", "enum": ["LIVE", "INNINGS_BREAK", "COMPLETED"], "description": "Current match status." },
+        "currentInnings": { "type": "integer", "description": "Active innings number (1 or 2)." },
+        "resultText": { "type": "string", "description": "Formatted match result or chase summary." },
+        "shareCode": { "type": "string", "description": "Live spectator share code." },
+        "sharingEnabled": { "type": "boolean", "description": "Whether live cloud sharing is active." },
+        "innings1Summary": { "type": "string", "description": "Short summary string for innings 1." },
+        "innings2Summary": { "type": "string", "description": "Short summary string for innings 2." },
+        "innings1": { "type": "object", "description": "Native map of innings 1 totals, stats, wickets, and recent balls." },
+        "innings2": { "type": "object", "description": "Optional native map of innings 2 totals, stats, wickets, and recent balls." },
+        "updatedAtMillis": { "type": "integer", "description": "Client epoch millis for ordering." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "title", "teamAName", "teamBName", "oversLimit", "playersPerTeam",
+        "tossWinner", "tossDecision", "status", "currentInnings", "resultText",
+        "shareCode", "sharingEnabled", "innings1Summary", "innings2Summary",
+        "innings1", "updatedAtMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "SharedMatch": {
+      "title": "SharedMatch",
+      "description": "Public-by-code live spectator view of a shared cricket match (no user PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "shareCode": { "type": "string", "description": "Unique uppercase share code matching document ID." },
+        "title": { "type": "string", "description": "Match title." },
+        "venue": { "type": "string", "description": "Optional venue name." },
+        "teamAName": { "type": "string", "description": "Name of Team A." },
+        "teamBName": { "type": "string", "description": "Name of Team B." },
+        "oversLimit": { "type": "integer", "description": "Configured overs per innings (1-100)." },
+        "playersPerTeam": { "type": "integer", "description": "Configured squad size per team (2-22)." },
+        "tossWinner": { "type": "string", "description": "Team that won the toss." },
+        "tossDecision": { "type": "string", "enum": ["BAT", "BOWL"], "description": "Toss decision." },
+        "status": { "type": "string", "enum": ["LIVE", "INNINGS_BREAK", "COMPLETED"], "description": "Current match status." },
+        "currentInnings": { "type": "integer", "description": "Active innings number (1 or 2)." },
+        "resultText": { "type": "string", "description": "Formatted match result or chase summary." },
+        "sharingEnabled": { "type": "boolean", "description": "Whether sharing is currently active." },
+        "innings1": { "type": "object", "description": "Native map of innings 1 live scorecard." },
+        "innings2": { "type": "object", "description": "Optional native map of innings 2 live scorecard." },
+        "updatedAtMillis": { "type": "integer", "description": "Client epoch millis." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "ownerId", "shareCode", "title", "teamAName", "teamBName", "oversLimit", "playersPerTeam",
+        "tossWinner", "tossDecision", "status", "currentInnings", "resultText",
+        "sharingEnabled", "innings1", "updatedAtMillis", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile isolated by UID."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/UserMatch" },
+      "description": "Private cloud-synced cricket matches owned by the user."
+    },
+    "/shared_matches/{shareCode}": {
+      "schema": { "$ref": "#/entities/SharedMatch" },
+      "description": "Live spectator snapshots accessible via exact share code by authenticated viewers."
+    }
+  }
+}
